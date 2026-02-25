@@ -166,6 +166,20 @@ Until the CA is trusted, browsers will show a certificate warning; that is expec
 5. **Install cert on other PCs** → certlm.msc → Trusted Root CA → Import the saved `.crt`.
 6. **Access from other PCs** → `https://<server-ip>/` (use the LAN WebUI address shown in Status).
 
+---
+
+## Source code
+
+The project is in Git. To clone and build:
+
+```bash
+git clone https://github.com/YOUR_USERNAME/detective-ai-launcher.git
+cd detective-ai-launcher
+.\build\build-release.ps1
+```
+
+Replace `YOUR_USERNAME/detective-ai-launcher` with your GitHub repo URL.
+
 ## License
 
 Use as you see fit for the Detective AI Launcher project.
