@@ -1,0 +1,150 @@
+<Window x:Class="DetectiveAILauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Height="620" Width="800"
+        WindowStartupLocation="CenterScreen"
+        Closing="Window_Closing">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Detective AI Launcher" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Button x:Name="BtnAbout" Content="About" Margin="16,0,0,0" Padding="8,2" Click="BtnAbout_Click" ToolTip="Version and help"/>
+        </StackPanel>
+        <TabControl Grid.Row="1">
+            <!-- Status -->
+            <TabItem Header="Status">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8">
+                        <TextBlock Text="Component status" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Ollama:" Width="80"/>
+                            <Ellipse x:Name="OllamaIndicator" Width="12" Height="12" Fill="Gray" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="OllamaStatusText" Text="Stopped"/>
+                            <TextBlock x:Name="OllamaPidText" Text="" Margin="8,0,0,0" Foreground="Gray"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="WebUI:" Width="80"/>
+                            <Ellipse x:Name="WebUIIndicator" Width="12" Height="12" Fill="Gray" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="WebUIStatusText" Text="Stopped"/>
+                            <TextBlock x:Name="WebUIPidText" Text="" Margin="8,0,0,0" Foreground="Gray"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Caddy:" Width="80"/>
+                            <Ellipse x:Name="CaddyIndicator" Width="12" Height="12" Fill="Gray" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="CaddyStatusText" Text="Stopped"/>
+                            <TextBlock x:Name="CaddyPidText" Text="" Margin="8,0,0,0" Foreground="Gray"/>
+                        </StackPanel>
+                        <TextBlock Text="LAN WebUI Address: https://&lt;IPv4&gt;/" FontWeight="Bold" Margin="0,12,0,4"/>
+                        <TextBox x:Name="LanUrlBox" IsReadOnly="True" Margin="0,0,0,4" Padding="6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button x:Name="BtnTestLanUrl" Content="Test LAN URL" Click="BtnTestLanUrl_Click" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="TestLanUrlResult" Text="" VerticalAlignment="Center" Foreground="Gray" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Button x:Name="BtnRegenerateCaddyfile" Content="Regenerate Caddyfile" Click="BtnRegenerateCaddyfile_Click" Margin="0,0,8,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Button x:Name="BtnInstallRepair" Content="Install/Repair" Click="BtnInstallRepair_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnStartAll" Content="Start All" Click="BtnStartAll_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnStopAll" Content="Stop All" Click="BtnStopAll_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnRestartAll" Content="Restart All" Click="BtnRestartAll_Click" Margin="0,0,8,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnOpenWebUI" Content="Open WebUI" Click="BtnOpenWebUI_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnCopyUrl" Content="Copy URL" Click="BtnCopyUrl_Click" Margin="0,0,8,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <!-- Install/Repair -->
+            <TabItem Header="Install/Repair">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="Step-by-step install. Run &quot;Install/Repair All&quot; or individual components." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBox x:Name="InstallLogBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                             TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" Padding="6"/>
+                    <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button x:Name="BtnInstallAll" Content="Install/Repair All" Click="BtnInstallAll_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnInstallPython" Content="Install Python" Click="BtnInstallPython_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnInstallOllama" Content="Install Ollama" Click="BtnInstallOllama_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnInstallWebUI" Content="Install WebUI" Click="BtnInstallWebUI_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnInstallCaddy" Content="Install Caddy" Click="BtnInstallCaddy_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnOpenOllamaInstaller" Content="Open Ollama installer" Click="BtnOpenOllamaInstaller_Click" Margin="0,0,8,0" ToolTip="Run downloaded OllamaSetup.exe or open Downloads folder if silent install failed"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+            <!-- Logs -->
+            <TabItem Header="Logs">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="LogFilterCombo" Width="120" SelectionChanged="LogFilter_SelectionChanged" Margin="0,0,16,0">
+                            <ComboBoxItem Content="All" IsSelected="True"/>
+                            <ComboBoxItem Content="Ollama"/>
+                            <ComboBoxItem Content="WebUI"/>
+                            <ComboBoxItem Content="Caddy"/>
+                            <ComboBoxItem Content="App"/>
+                        </ComboBox>
+                        <Button Content="Open logs folder" Click="BtnOpenLogsFolder_Click" Padding="8,2" ToolTip="Open the folder where log files are saved"/>
+                    </StackPanel>
+                    <TextBox x:Name="LogViewBox" Grid.Row="1" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                             TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas" FontSize="11" Padding="6"/>
+                </Grid>
+            </TabItem>
+            <!-- Settings -->
+            <TabItem Header="Settings">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8" MaxWidth="500">
+                        <TextBlock Text="Base directory (all components under this path):" Margin="0,0,0,4"/>
+                        <TextBox x:Name="SettingsBaseDir" Margin="0,0,0,12"/>
+                        <TextBlock Text="WebUI port (bind 127.0.0.1 only):" Margin="0,0,0,4"/>
+                        <TextBox x:Name="SettingsWebUIPort" Margin="0,0,0,12"/>
+                        <TextBlock Text="HTTPS port (Caddy):" Margin="0,0,0,4"/>
+                        <TextBox x:Name="SettingsHttpsPort" Margin="0,0,0,12"/>
+                        <TextBlock Text="Override LAN IP (leave blank to auto-detect):" Margin="0,0,0,4"/>
+                        <TextBox x:Name="SettingsOverrideIp" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="SettingsRunAtLogin" Content="Run at login (Task Scheduler)" Margin="0,8,0,4" Checked="SettingsRunAtLogin_Changed" Unchecked="SettingsRunAtLogin_Changed"/>
+                        <CheckBox x:Name="SettingsStartMinimized" Content="Start minimized to tray" Margin="0,0,0,4"/>
+                        <CheckBox x:Name="SettingsAutoRestartCrashed" Content="Auto-restart components if they crash (60s cooldown)" Margin="0,0,0,12" ToolTip="When enabled, Ollama/WebUI/Caddy are restarted automatically if they exit unexpectedly."/>
+                        <Button x:Name="BtnSaveSettings" Content="Save settings" Click="BtnSaveSettings_Click" Margin="0,0,0,16"/>
+                        <Separator Margin="0,0,0,12"/>
+                        <TextBlock Text="Certificate (for other PCs to trust HTTPS):" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <Button x:Name="BtnExportCert" Content="Export Caddy Root CA" Click="BtnExportCert_Click" Margin="0,0,0,4"/>
+                        <Button x:Name="BtnOpenCertFolder" Content="Open Cert Folder" Click="BtnOpenCertFolder_Click" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="CertInstructions" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="Gray"/>
+                        <Separator Margin="0,0,0,12"/>
+                        <TextBlock Text="Firewall:" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <Button x:Name="BtnAddFirewallRule" Content="Add Windows Firewall rule (inbound 443)" Click="BtnAddFirewallRule_Click" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="FirewallInstructions" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="Gray"/>
+                        <Separator Margin="0,0,0,12"/>
+                        <TextBlock Text="Diagnostics:" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button x:Name="BtnCopyDiagnostics" Content="Copy to clipboard" Click="BtnCopyDiagnostics_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnSaveDiagnostics" Content="Save to file" Click="BtnSaveDiagnostics_Click" Margin="0,0,8,0"/>
+                        </StackPanel>
+                        <TextBlock Text="Folders:" FontWeight="Bold" Margin="0,8,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnOpenLogsFolder" Content="Open Logs folder" Click="BtnOpenLogsFolder_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnOpenDownloadsFolder" Content="Open Downloads folder" Click="BtnOpenDownloadsFolder_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
