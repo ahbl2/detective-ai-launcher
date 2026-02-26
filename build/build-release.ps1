@@ -5,7 +5,7 @@
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = Split-Path -Parent $ScriptDir
-$PublishDir = Join-Path $RootDir "publish" "win-x64"
+$PublishDir = Join-Path (Join-Path $RootDir "publish") "win-x64"
 
 Write-Host "DetectiveAILauncher - Release publish (win-x64, self-contained)" -ForegroundColor Cyan
 Set-Location $RootDir

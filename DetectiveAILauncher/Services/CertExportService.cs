@@ -54,7 +54,8 @@ public class CertExportService
     public static string GetCertTrustInstructions()
     {
         return """
-            1. Copy the exported root.crt to the other PC.
+            1. On the other PC, open https://<LAN_IP>/cert/root.crt in a browser (accept the certificate warning once to download).
+               Or copy the exported root.crt to the other PC (Export Caddy Root CA above).
             2. On that PC, press Win+R, type: certlm.msc and press Enter.
             3. Expand "Trusted Root Certification Authorities" → right-click "Certificates" → All Tasks → Import.
             4. Select the root.crt file and complete the wizard.

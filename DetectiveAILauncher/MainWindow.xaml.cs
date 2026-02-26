@@ -5,6 +5,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using DetectiveAILauncher.Services;
 using Microsoft.Win32;
+using Clipboard = System.Windows.Clipboard;
+using MessageBox = System.Windows.MessageBox;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
 namespace DetectiveAILauncher;
 
@@ -18,13 +21,14 @@ public partial class MainWindow
     private readonly CertExportService _certExport;
     private readonly DiagnosticsHelper _diagnostics;
     private readonly ReachabilityHelper _reachability;
+    private readonly VersionDetectorService _versionDetector;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private bool _allowClose;
     private bool _isBusy; // Start/Stop/Restart in progress
+    private string _busyAction = ""; // "start", "stop", or "restart" for button label
 
     public MainWindow()
     {
-        InitializeComponent();
         _settings = AppSettings.Load();
         _log = new LogService(_settings.BaseDir);
         _processManager = new ProcessManager(_settings, _log);
@@ -33,6 +37,9 @@ public partial class MainWindow
         _certExport = new CertExportService(_settings);
         _diagnostics = new DiagnosticsHelper(_settings, _log, _processManager);
         _reachability = new ReachabilityHelper(_settings);
+        _versionDetector = new VersionDetectorService(_settings);
+
+        InitializeComponent();
 
         _log.LogApp("Detective AI Launcher started.");
         _processManager.OnStateChanged += UpdateStatusIndicators;
@@ -125,6 +132,9 @@ public partial class MainWindow
         BtnStopAll.IsEnabled = enabled;
         BtnRestartAll.IsEnabled = enabled;
         BtnInstallRepair.IsEnabled = enabled;
+        BtnStartAll.Content = _isBusy && _busyAction == "start" ? "Starting..." : "Start All";
+        BtnStopAll.Content = _isBusy && _busyAction == "stop" ? "Stopping..." : "Stop All";
+        BtnRestartAll.Content = _isBusy && _busyAction == "restart" ? "Restarting..." : "Restart All";
     }
 
     private static void UpdateOne(System.Windows.Shapes.Ellipse ellipse, System.Windows.Controls.TextBlock statusText, System.Windows.Controls.TextBlock pidText, ComponentState state)
@@ -132,6 +142,7 @@ public partial class MainWindow
         ellipse.Fill = state.Status switch
         {
             ComponentStatus.Running => new SolidColorBrush(Colors.Green),
+            ComponentStatus.Starting => new SolidColorBrush(Colors.Orange),
             ComponentStatus.Error => new SolidColorBrush(Colors.Orange),
             _ => new SolidColorBrush(Colors.Gray)
         };
@@ -161,6 +172,8 @@ public partial class MainWindow
 
     private void RefreshLogView()
     {
+        if (_log == null || LogFilterCombo == null || LogViewBox == null)
+            return;
         var filter = LogFilterCombo.SelectedIndex;
         LogSource src = filter switch { 0 => LogSource.All, 1 => LogSource.Ollama, 2 => LogSource.WebUI, 3 => LogSource.Caddy, _ => LogSource.App };
         var entries = _log.GetRecentEntries();
@@ -188,7 +201,7 @@ public partial class MainWindow
         _processManager.StopHealthChecks();
         _ = _processManager.StopAllAsync();
         _trayIcon?.Dispose();
-        Application.Current.Shutdown();
+        System.Windows.Application.Current.Shutdown();
     }
 
     private void BtnInstallRepair_Click(object sender, RoutedEventArgs e) => _ = RunInstallRepairAll();
@@ -243,37 +256,63 @@ public partial class MainWindow
     private async Task StartAllAsync()
     {
         if (_isBusy) return;
-        var inUse = _processManager.GetPortsInUse();
+        OperationStatusText.Text = "Checking ports...";
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var inUse = await Task.Run(() => _processManager.GetPortsInUse());
         if (inUse.Count > 0)
         {
             var msg = "The following ports appear to be in use:\n\n"
                 + string.Join("\n", inUse.Select(x => $"  • {x.Port} ({x.Label})"))
                 + "\n\nAnother application may be using them. Start anyway?";
             if (MessageBox.Show(msg, "Ports in use", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                OperationStatusText.Text = "";
                 return;
+            }
         }
         _isBusy = true;
+        _busyAction = "start";
+        OperationStatusText.Text = "Starting Ollama...";
         UpdateActionButtonsState();
-        try { await _processManager.StartAllAsync(); }
-        finally { _isBusy = false; UpdateActionButtonsState(); }
+        await Dispatcher.Yield(DispatcherPriority.Send);
+        try
+        {
+            var progress = new Progress<string>(s => { OperationStatusText.Text = s; UpdateActionButtonsState(); });
+            await _processManager.StartAllAsync(progress);
+        }
+        finally { _isBusy = false; _busyAction = ""; OperationStatusText.Text = ""; UpdateActionButtonsState(); }
     }
 
     private async Task StopAllAsync()
     {
         if (_isBusy) return;
         _isBusy = true;
+        _busyAction = "stop";
+        OperationStatusText.Text = "Stopping components...";
         UpdateActionButtonsState();
-        try { await _processManager.StopAllAsync(); }
-        finally { _isBusy = false; UpdateActionButtonsState(); }
+        await Dispatcher.Yield(DispatcherPriority.Send);
+        try
+        {
+            var progress = new Progress<string>(s => { OperationStatusText.Text = s; UpdateActionButtonsState(); });
+            await _processManager.StopAllAsync(progress);
+        }
+        finally { _isBusy = false; _busyAction = ""; OperationStatusText.Text = ""; UpdateActionButtonsState(); }
     }
 
     private async Task RestartAllAsync()
     {
         if (_isBusy) return;
         _isBusy = true;
+        _busyAction = "restart";
+        OperationStatusText.Text = "Restarting...";
         UpdateActionButtonsState();
-        try { await _processManager.RestartAllAsync(); }
-        finally { _isBusy = false; UpdateActionButtonsState(); }
+        await Dispatcher.Yield(DispatcherPriority.Send);
+        try
+        {
+            var progress = new Progress<string>(s => { OperationStatusText.Text = s; UpdateActionButtonsState(); });
+            await _processManager.RestartAllAsync(progress);
+        }
+        finally { _isBusy = false; _busyAction = ""; OperationStatusText.Text = ""; UpdateActionButtonsState(); }
     }
 
     private void BtnOpenWebUI_Click(object sender, RoutedEventArgs e) => OpenWebUI();
@@ -286,13 +325,55 @@ public partial class MainWindow
 
     private void BtnCopyUrl_Click(object sender, RoutedEventArgs e) => CopyUrl();
 
-    private void BtnTestLanUrl_Click(object sender, RoutedEventArgs e)
+    private async void BtnTestLanUrl_Click(object sender, RoutedEventArgs e)
     {
-        var (success, reason) = _reachability.TestLanUrl();
-        TestLanUrlResult.Text = success ? "PASS" : "FAIL";
-        TestLanUrlResult.Foreground = success ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Green) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.DarkRed);
-        TestLanUrlResult.ToolTip = reason;
-        _log.LogApp("Test LAN URL: " + reason);
+        BtnTestLanUrl.IsEnabled = false;
+        BtnLaunchFromTest.Visibility = Visibility.Collapsed;
+        TestLanUrlResult.Text = "Testing...";
+        TestLanUrlResult.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Gray);
+        TestLanUrlResult.ToolTip = null;
+        try
+        {
+            var (success, reason) = await Task.Run(() => _reachability.TestLanUrl());
+            TestLanUrlResult.Text = success ? "PASS" : "FAIL";
+            TestLanUrlResult.Foreground = success ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Green) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.DarkRed);
+            TestLanUrlResult.ToolTip = reason;
+            BtnLaunchFromTest.Visibility = success ? Visibility.Visible : Visibility.Collapsed;
+            _log.LogApp("Test LAN URL: " + reason);
+        }
+        finally
+        {
+            BtnTestLanUrl.IsEnabled = true;
+        }
+    }
+
+    private void BtnLaunchFromTest_Click(object sender, RoutedEventArgs e) => OpenWebUI();
+
+    private async void BtnCheckVersions_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCheckVersions.IsEnabled = false;
+        BtnCheckVersions.Content = "Checking...";
+        try
+        {
+            var results = await _versionDetector.DetectAllAsync();
+            var win = new VersionCheckWindow
+            {
+                Owner = this
+            };
+            win.SetResults(results);
+            win.ShowDialog();
+            _log.LogApp("Version check completed.");
+        }
+        catch (Exception ex)
+        {
+            _log.LogApp("Version check failed: " + ex.Message, true);
+            MessageBox.Show("Version check failed: " + ex.Message, "Check Versions", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BtnCheckVersions.Content = "Check Versions";
+            BtnCheckVersions.IsEnabled = true;
+        }
     }
 
     private void BtnRegenerateCaddyfile_Click(object sender, RoutedEventArgs e)

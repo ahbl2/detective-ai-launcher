@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -49,8 +50,8 @@ public class InstallerService
     public async Task<bool> InstallPythonAsync(IProgress<string>? progress, CancellationToken ct)
     {
         progress?.Report("Checking Python 3.11...");
-        var pythonExe = Path.Combine(PythonTargetDir, "python.exe");
-        if (File.Exists(pythonExe))
+        var pythonExe = FindPythonExe();
+        if (!string.IsNullOrEmpty(pythonExe))
         {
             _log.LogApp("Python already installed at " + pythonExe);
             progress?.Report("Python already installed.");
@@ -71,13 +72,14 @@ public class InstallerService
         if (!await RunPythonInstallerWithRetryAsync(dest, progress, ct))
             return false;
 
-        if (File.Exists(pythonExe))
+        pythonExe = FindPythonExe();
+        if (!string.IsNullOrEmpty(pythonExe))
         {
-            _log.LogApp("Python installed successfully.");
+            _log.LogApp("Python installed successfully at " + pythonExe);
             progress?.Report("Python installed.");
             return true;
         }
-        _log.LogApp("Python executable not found after install. Check " + PythonTargetDir, true);
+        _log.LogApp("Python executable not found after install. Check " + PythonTargetDir + " or install Python 3.11 manually.", true);
         progress?.Report("Install may have failed. Verify " + PythonTargetDir);
         return false;
     }
@@ -141,13 +143,46 @@ public class InstallerService
         return null;
     }
 
+    /// <summary>Finds python.exe in common install locations or PATH. Returns null if not found.</summary>
+    public static string? FindPythonExe()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var candidates = new[]
+        {
+            Path.Combine(PythonTargetDir, "python.exe"),
+            Path.Combine(localAppData, "Programs", "Python", "Python311", "python.exe"),
+            Path.Combine(localAppData, "Programs", "Python", "Python312", "python.exe"),
+            Path.Combine(localAppData, "Programs", "Python", "Python313", "python.exe"),
+            @"C:\Program Files\Python311\python.exe",
+            @"C:\Program Files\Python312\python.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (!string.IsNullOrEmpty(c) && File.Exists(c))
+                return c;
+        }
+        try
+        {
+            var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+            foreach (var part in path.Split(';'))
+            {
+                var dir = part.Trim();
+                if (string.IsNullOrEmpty(dir)) continue;
+                var exe = Path.Combine(dir, "python.exe");
+                if (File.Exists(exe)) return exe;
+            }
+        }
+        catch { }
+        return null;
+    }
+
     public async Task<bool> InstallWebUIAsync(IProgress<string>? progress, CancellationToken ct)
     {
         progress?.Report("Checking Python for WebUI...");
-        var pythonExe = Path.Combine(PythonTargetDir, "python.exe");
-        if (!File.Exists(pythonExe))
+        var pythonExe = FindPythonExe();
+        if (string.IsNullOrEmpty(pythonExe))
         {
-            _log.LogApp("Python not found. Install Python first.", true);
+            _log.LogApp("Python not found. Install Python 3.11 first (python.org) or ensure it is in PATH.", true);
             progress?.Report("Install Python first.");
             return false;
         }
@@ -289,8 +324,15 @@ public class InstallerService
         var ip = serverIpOverride ?? NetworkInfo.GetDetectedIPv4();
         var path = _settings.CaddyfilePath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var content = $@"https://{ip} {{
+        var certDir = Path.Combine(_settings.CaddyDataDir, "pki", "authorities", "local").Replace("\\", "/");
+        // Include 127.0.0.1 so local health checks and Test LAN work (Caddy otherwise binds only to LAN IP)
+        // /cert/ serves the root CA for other PCs to download (they must accept the warning once, then install the cert)
+        var content = $@"https://{ip}, https://127.0.0.1 {{
     tls internal
+    handle_path /cert/* {{
+        root * {certDir}
+        file_server
+    }}
     reverse_proxy 127.0.0.1:{_settings.WebUIPort}
     header {{
         -Server
@@ -465,6 +507,6 @@ public class InstallerService
         return Convert.ToHexString(hash);
     }
 
-    public string GetPythonExe() => Path.Combine(PythonTargetDir, "python.exe");
+    public string GetPythonExe() => FindPythonExe() ?? Path.Combine(PythonTargetDir, "python.exe");
     public string GetOpenWebUIExe() => Path.Combine(_settings.WebUIVenv, "Scripts", "open-webui.exe");
 }

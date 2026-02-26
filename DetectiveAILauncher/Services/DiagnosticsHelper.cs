@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using DetectiveAILauncher;
 
@@ -27,7 +28,7 @@ public class DiagnosticsHelper
         sb.AppendLine("Detected IPv4: " + NetworkInfo.GetDetectedIPv4());
         sb.AppendLine("Override LAN IP: " + (_settings.OverrideLanIp ?? "(none)"));
         sb.AppendLine("BaseDir: " + _settings.BaseDir);
-        sb.AppendLine("Python: " + Path.Combine(InstallerService.PythonTargetDir, "python.exe"));
+        sb.AppendLine("Python: " + (InstallerService.FindPythonExe() ?? "(not found)"));
         sb.AppendLine("Ollama: " + (InstallerService.FindOllamaExe() ?? "(not found)"));
         sb.AppendLine("Caddy: " + _settings.CaddyExe);
         sb.AppendLine("WebUI venv: " + _settings.WebUIVenv);

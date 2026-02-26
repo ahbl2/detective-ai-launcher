@@ -42,10 +42,13 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <Button x:Name="BtnTestLanUrl" Content="Test LAN URL" Click="BtnTestLanUrl_Click" Margin="0,0,8,0"/>
                             <TextBlock x:Name="TestLanUrlResult" Text="" VerticalAlignment="Center" Foreground="Gray" TextWrapping="Wrap"/>
+                            <Button x:Name="BtnLaunchFromTest" Content="Launch in browser" Click="BtnLaunchFromTest_Click" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="Open WebUI in default browser"/>
+                            <Button x:Name="BtnCheckVersions" Content="Check Versions" Click="BtnCheckVersions_Click" Margin="16,0,0,0" ToolTip="Detect installed versions and check for updates"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <Button x:Name="BtnRegenerateCaddyfile" Content="Regenerate Caddyfile" Click="BtnRegenerateCaddyfile_Click" Margin="0,0,8,0"/>
                         </StackPanel>
+                        <TextBlock x:Name="OperationStatusText" Text="" Margin="0,0,0,8" Foreground="Gray" TextWrapping="Wrap" MinHeight="20"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <Button x:Name="BtnInstallRepair" Content="Install/Repair" Click="BtnInstallRepair_Click" Margin="0,0,8,0"/>
                             <Button x:Name="BtnStartAll" Content="Start All" Click="BtnStartAll_Click" Margin="0,0,8,0"/>

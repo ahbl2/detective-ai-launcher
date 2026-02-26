@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
+using System.Threading;
 
 namespace DetectiveAILauncher.Services;
 
-public enum ComponentStatus { Stopped, Running, Error }
+public enum ComponentStatus { Stopped, Running, Starting, Error }
 
 public class ComponentState
 {
@@ -21,7 +23,7 @@ public class ProcessManager
     private Process? _caddyProcess;
     private readonly HttpClient _httpClient;
     private readonly HttpClientHandler _httpHandler;
-    private Timer? _healthTimer;
+    private System.Threading.Timer? _healthTimer;
     private const int HealthIntervalMs = 10_000;
     private const int GracefulStopMs = 15000;
     private const int AutoRestartCooldownSeconds = 60;
@@ -62,7 +64,7 @@ public class ProcessManager
     public void StartHealthChecks()
     {
         _healthTimer?.Dispose();
-        _healthTimer = new Timer(_ => CheckHealth(), null, 0, HealthIntervalMs);
+        _healthTimer = new System.Threading.Timer(_ => CheckHealth(), null, 0, HealthIntervalMs);
     }
 
     public void StopHealthChecks()
@@ -119,6 +121,8 @@ public class ProcessManager
         }
     }
 
+    private const int WebUIStartupGraceSeconds = 90;
+
     private void CheckWebUI()
     {
         if (_webuiProcess?.HasExited == true)
@@ -137,19 +141,32 @@ public class ProcessManager
         try
         {
             var r = _httpClient.GetAsync("http://127.0.0.1:" + _settings.WebUIPort + "/").GetAwaiter().GetResult();
-            WebUIState.Status = r.IsSuccessStatusCode ? ComponentStatus.Running : ComponentStatus.Error;
+            if (r.IsSuccessStatusCode)
+            {
+                WebUIState.Status = ComponentStatus.Running;
+            }
+            else
+            {
+                var inGrace = _webuiProcess != null && (DateTime.UtcNow - _lastWebUIStart).TotalSeconds < WebUIStartupGraceSeconds;
+                WebUIState.Status = inGrace ? ComponentStatus.Starting : ComponentStatus.Error;
+            }
             WebUIState.Pid = _webuiProcess?.Id;
             if (!r.IsSuccessStatusCode) WebUIState.LastError = "HTTP " + (int)r.StatusCode;
         }
         catch
         {
             if (_webuiProcess != null && !_webuiProcess.HasExited)
-                WebUIState.Status = ComponentStatus.Error;
+            {
+                var inGrace = (DateTime.UtcNow - _lastWebUIStart).TotalSeconds < WebUIStartupGraceSeconds;
+                WebUIState.Status = inGrace ? ComponentStatus.Starting : ComponentStatus.Error;
+            }
             else
                 WebUIState.Status = ComponentStatus.Stopped;
             WebUIState.Pid = _webuiProcess?.Id;
         }
     }
+
+    private const int CaddyStartupGraceSeconds = 45;
 
     private void CheckCaddy()
     {
@@ -172,18 +189,36 @@ public class ProcessManager
             try
             {
                 var r = _httpClient.GetAsync("https://127.0.0.1:" + _settings.HttpsPort + "/").GetAwaiter().GetResult();
-                CaddyState.Status = r.IsSuccessStatusCode ? ComponentStatus.Running : ComponentStatus.Error;
+                if (r.IsSuccessStatusCode)
+                    CaddyState.Status = ComponentStatus.Running;
+                else
+                {
+                    var inGrace = _caddyProcess != null && (DateTime.UtcNow - _lastCaddyStart).TotalSeconds < CaddyStartupGraceSeconds;
+                    CaddyState.Status = inGrace ? ComponentStatus.Starting : ComponentStatus.Error;
+                }
                 CaddyState.Pid = _caddyProcess?.Id;
             }
             catch
             {
-                CaddyState.Status = _caddyProcess != null && !_caddyProcess.HasExited ? ComponentStatus.Error : ComponentStatus.Stopped;
+                if (_caddyProcess != null && !_caddyProcess.HasExited)
+                {
+                    var inGrace = (DateTime.UtcNow - _lastCaddyStart).TotalSeconds < CaddyStartupGraceSeconds;
+                    CaddyState.Status = inGrace ? ComponentStatus.Starting : ComponentStatus.Error;
+                }
+                else
+                    CaddyState.Status = ComponentStatus.Stopped;
                 CaddyState.Pid = _caddyProcess?.Id;
             }
         }
         else
         {
-            CaddyState.Status = _caddyProcess != null && !_caddyProcess.HasExited ? ComponentStatus.Error : ComponentStatus.Stopped;
+            if (_caddyProcess != null && !_caddyProcess.HasExited)
+            {
+                var inGrace = (DateTime.UtcNow - _lastCaddyStart).TotalSeconds < CaddyStartupGraceSeconds;
+                CaddyState.Status = inGrace ? ComponentStatus.Starting : ComponentStatus.Error;
+            }
+            else
+                CaddyState.Status = ComponentStatus.Stopped;
             CaddyState.Pid = _caddyProcess?.Id;
         }
     }
@@ -374,27 +409,33 @@ public class ProcessManager
         }
     }
 
-    public async Task StartAllAsync()
+    public async Task StartAllAsync(IProgress<string>? progress = null)
     {
         _log.LogApp("Starting all components...");
+        progress?.Report("Starting Ollama...");
         await StartOllamaAsync();
         await Task.Delay(2000);
+        progress?.Report("Starting WebUI...");
         await StartWebUIAsync();
         await Task.Delay(2000);
+        progress?.Report("Starting Caddy...");
         await StartCaddyAsync();
+        progress?.Report("");
     }
 
-    public async Task StopAllAsync()
+    public async Task StopAllAsync(IProgress<string>? progress = null)
     {
         _log.LogApp("Stopping all components...");
+        progress?.Report("Stopping components...");
         await Task.WhenAll(StopCaddyAsync(), StopWebUIAsync(), StopOllamaAsync());
+        progress?.Report("");
     }
 
-    public async Task RestartAllAsync()
+    public async Task RestartAllAsync(IProgress<string>? progress = null)
     {
-        await StopAllAsync();
+        await StopAllAsync(progress);
         await Task.Delay(2000);
-        await StartAllAsync();
+        await StartAllAsync(progress);
     }
 
     private static void KillProcessTree(int pid)
